@@ -1,0 +1,102 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "Stores user statistics, inventory, and customization.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "username": { "type": "string" },
+        "coins": { "type": "integer" },
+        "stats": {
+          "type": "object",
+          "properties": {
+            "kills": { "type": "integer" },
+            "deaths": { "type": "integer" },
+            "wins": { "type": "integer" }
+          }
+        },
+        "inventory": {
+          "type": "object",
+          "properties": {
+            "guns": { "type": "array", "items": { "type": "string" } },
+            "armor": { "type": "array", "items": { "type": "string" } },
+            "appearance": { "type": "object" }
+          }
+        },
+        "equipped": {
+          "type": "object",
+          "properties": {
+            "gun": { "type": "string" },
+            "armor": { "type": "string" }
+          }
+        },
+        "friends": { "type": "array", "items": { "type": "string" } },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "username", "coins", "stats", "inventory", "equipped"]
+    },
+    "FriendRequest": {
+      "title": "Friend Request",
+      "description": "Stores pending friend requests.",
+      "type": "object",
+      "properties": {
+        "fromId": { "type": "string" },
+        "fromUsername": { "type": "string" },
+        "toId": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "accepted", "declined"] },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fromId", "toId", "status"]
+    },
+    "Lobby": {
+      "title": "Game Lobby",
+      "description": "Active game servers/lobbies.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "ownerUsername": { "type": "string" },
+        "maxPlayers": { "type": "integer" },
+        "currentPlayers": { "type": "integer" },
+        "isPrivate": { "type": "boolean" },
+        "password": { "type": "string" },
+        "status": { "type": "string", "enum": ["waiting", "playing", "finished"] }
+      },
+      "required": ["id", "name", "ownerId", "maxPlayers", "currentPlayers"]
+    },
+    "JoinRequest": {
+      "title": "Join Request",
+      "description": "Real-time request to join a friend's lobby.",
+      "type": "object",
+      "properties": {
+        "fromId": { "type": "string" },
+        "fromUsername": { "type": "string" },
+        "toId": { "type": "string" },
+        "lobbyId": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "accepted", "declined"] },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fromId", "toId", "status"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiles and stats."
+    },
+    "/friendRequests/{requestId}": {
+      "schema": "FriendRequest",
+      "description": "Friend requests between users."
+    },
+    "/lobbies/{lobbyId}": {
+      "schema": "Lobby",
+      "description": "Active game lobbies."
+    },
+    "/joinRequests/{requestId}": {
+      "schema": "JoinRequest",
+      "description": "Requests to join a private or friend's lobby."
+    }
+  }
+}

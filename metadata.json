@@ -1,0 +1,8 @@
+{
+  "name": "SNIPE",
+  "description": "A multiplayer 2D shooter with custom lobbies, character customization, social features, and a competitive economy.",
+  "requestFramePermissions": [
+    "microphone"
+  ],
+  "majorCapabilities": []
+}

@@ -1,0 +1,85 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Default Deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global Helpers
+    function isSignedIn() { return request.auth != null; }
+    function isOwner(userId) { return isSignedIn() && request.auth.uid == userId; }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isValidId(id) { return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); }
+
+    // 1. User Profiles
+    match /users/{userId} {
+      function isValidUser(data) {
+        return data.userId == request.auth.uid &&
+               data.username is string && data.username.size() >= 3 && data.username.size() <= 20 &&
+               data.coins is int && data.coins >= 0 &&
+               data.stats is map &&
+               data.inventory is map &&
+               data.equipped is map;
+      }
+
+      allow read: if isSignedIn();
+      allow create: if isOwner(userId) && isValidUser(incoming()) && 
+                    incoming().keys().hasAll(['userId', 'username', 'coins', 'stats', 'inventory', 'equipped', 'friends', 'createdAt']) &&
+                    incoming().keys().size() == 8;
+      
+      allow update: if isOwner(userId) && isValidUser(incoming()) && (
+        // Action: Update Stats
+        (incoming().diff(existing()).affectedKeys().hasOnly(['stats', 'coins', 'inventory', 'equipped', 'friends']))
+      );
+    }
+
+    // 2. Friend Requests
+    match /friendRequests/{requestId} {
+      function isValidFriendRequest(data) {
+        return data.fromId == request.auth.uid &&
+               data.status in ['pending', 'accepted', 'declined'];
+      }
+
+      allow read: if isSignedIn() && (isOwner(existing().fromId) || isOwner(existing().toId));
+      allow create: if isSignedIn() && isValidFriendRequest(incoming()) && 
+                    incoming().fromId == request.auth.uid;
+      allow update: if isSignedIn() && (
+        // Receiver accepts or declines
+        (isOwner(existing().toId) && incoming().diff(existing()).affectedKeys().hasOnly(['status'])) ||
+        // Sender deletes (not supported via update usually, but can change status)
+        (isOwner(existing().fromId) && incoming().diff(existing()).affectedKeys().hasOnly(['status']))
+      );
+      allow delete: if isSignedIn() && (isOwner(existing().fromId) || isOwner(existing().toId));
+    }
+
+    // 3. Lobbies
+    match /lobbies/{lobbyId} {
+      function isValidLobby(data) {
+        return data.ownerId is string &&
+               data.name is string && data.name.size() <= 50 &&
+               data.maxPlayers is int && data.maxPlayers > 0 && data.maxPlayers <= 10;
+      }
+
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && isValidLobby(incoming()) && incoming().ownerId == request.auth.uid;
+      allow update: if isSignedIn() && (
+        (isOwner(existing().ownerId) && isValidLobby(incoming())) ||
+        // Joining increments player count (simplified)
+        (incoming().diff(existing()).affectedKeys().hasOnly(['currentPlayers']))
+      );
+      allow delete: if isOwner(existing().ownerId);
+    }
+
+    // 4. Join Requests
+    match /joinRequests/{requestId} {
+      allow read: if isSignedIn() && (isOwner(existing().fromId) || isOwner(existing().toId));
+      allow create: if isSignedIn() && incoming().fromId == request.auth.uid;
+      allow update: if isSignedIn() && (
+        (isOwner(existing().toId) && incoming().diff(existing()).affectedKeys().hasOnly(['status']))
+      );
+      allow delete: if isOwner(existing().fromId) || isOwner(existing().toId);
+    }
+  }
+}
